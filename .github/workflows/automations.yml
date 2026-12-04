@@ -1,0 +1,47 @@
+name: Run comment-to-DM automations
+
+# The safety net behind the Instagram webhook (/api/webhooks/instagram).
+# Webhooks answer within seconds; this sweep catches anything a delivery
+# missed, and is the only path until the Meta app is Live. It shares the
+# webhook's claim in dm_sends, so it never repeats a message already sent.
+# Only rules that are both active and out of dry run can send.
+on:
+  schedule:
+    - cron: '*/30 * * * *' # every 30 minutes
+  workflow_dispatch:
+
+concurrency:
+  group: automations
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Call automations route
+        run: |
+          set -euo pipefail
+          # Not deployed yet (or a fork without secrets): skip, don't fail.
+          if [ -z "${{ secrets.APP_URL }}" ] || [ -z "${{ secrets.CRON_SECRET }}" ]; then
+            echo "::notice::APP_URL / CRON_SECRET secrets are not set; skipping."
+            exit 0
+          fi
+          STATUS=$(curl -sS -o response.json -w '%{http_code}' \
+            -X POST "${{ secrets.APP_URL }}/api/cron/automations" \
+            -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}" \
+            --max-time 310)
+
+          echo "HTTP $STATUS"
+          cat response.json
+          echo
+
+          # 207 means some sends failed, which is worth a warning but not a
+          # red build — a single rejected DM must not stop the rest.
+          if [ "$STATUS" != "200" ] && [ "$STATUS" != "207" ]; then
+            echo "::error::Automations failed with HTTP $STATUS"
+            exit 1
+          fi
+          if [ "$STATUS" = "207" ]; then
+            echo "::warning::Some sends failed — see the response above."
+          fi

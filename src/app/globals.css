@@ -1,0 +1,280 @@
+@import 'tailwindcss';
+
+/* ------------------------------------------------------------------ *
+ * Tokens. Light is the default because the creator's covers are light;
+ * dark mode exists because this is a tool a developer keeps open.
+ * ------------------------------------------------------------------ */
+@theme {
+  --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, monospace;
+
+  --color-paper: #fafafa;
+  --color-ink: #0a0a0a;
+  --color-brand: #171717;
+  --color-brand-soft: #ededed;
+  --color-crimson: #e03b3b;
+  --color-amber: #f0a800;
+  --color-highlight: #ffd93d;
+  --color-grass: #16a34a;
+
+  --radius-card: 0.875rem;
+}
+
+:root {
+  color-scheme: light;
+
+  --bg: #fafafa;
+  --bg-raised: #ffffff;
+  --bg-sunken: #f2f2f2;
+  --border: #e4e4e4;
+  --border-strong: #d0d0d0;
+  --fg: #0a0a0a;
+  --fg-muted: #565656;
+  --fg-subtle: #8a8a8a;
+
+  --accent: #171717;
+  --accent-fg: #fafafa;
+  --accent-soft: #ededed;
+
+  --good: #15803d;
+  --good-soft: #e6f4ea;
+  --warn: #92600a;
+  --warn-soft: #f7efdd;
+  --bad: #b91c1c;
+  --bad-soft: #f8e6e6;
+  --flat-soft: #f0f0f0;
+
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 5%), 0 1px 3px rgb(0 0 0 / 4%);
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  --bg: #0a0a0a;
+  --bg-raised: #141414;
+  --bg-sunken: #050505;
+  --border: #242424;
+  --border-strong: #3a3a3a;
+  --fg: #fafafa;
+  --fg-muted: #a3a3a3;
+  --fg-subtle: #737373;
+
+  --accent: #fafafa;
+  --accent-fg: #0a0a0a;
+  --accent-soft: #1f1f1f;
+
+  --good: #4ade80;
+  --good-soft: #102417;
+  --warn: #fbbf24;
+  --warn-soft: #271d07;
+  --bad: #f87171;
+  --bad-soft: #2a1313;
+  --flat-soft: #1a1a1a;
+
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 60%);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    color-scheme: dark;
+
+    --bg: #0a0a0a;
+    --bg-raised: #141414;
+    --bg-sunken: #050505;
+    --border: #242424;
+    --border-strong: #3a3a3a;
+    --fg: #fafafa;
+    --fg-muted: #a3a3a3;
+    --fg-subtle: #737373;
+
+    --accent: #fafafa;
+    --accent-fg: #0a0a0a;
+    --accent-soft: #1f1f1f;
+
+    --good: #4ade80;
+    --good-soft: #102417;
+    --warn: #fbbf24;
+    --warn-soft: #271d07;
+    --bad: #f87171;
+    --bad-soft: #2a1313;
+    --flat-soft: #1a1a1a;
+
+    --shadow-card: 0 1px 2px rgb(0 0 0 / 60%);
+  }
+}
+
+@layer base {
+  * {
+    border-color: var(--border);
+  }
+
+  html {
+    scroll-behavior: smooth;
+    /* Prevents the double-tap zoom delay on touch. */
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+
+  body {
+    background-color: var(--bg);
+    color: var(--fg);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    /* Notch-safe on iPhone, where this dashboard gets checked most. */
+    padding-left: env(safe-area-inset-left);
+    padding-right: env(safe-area-inset-right);
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    text-wrap: balance;
+    letter-spacing: -0.015em;
+  }
+
+  /* Heading anchors clear the sticky header. */
+  :where(h1, h2, h3, h4)[id] {
+    scroll-margin-top: 5rem;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+
+  /* Native select needs explicit colours or Windows dark mode inverts it. */
+  select {
+    background-color: var(--bg-raised);
+    color: var(--fg);
+  }
+
+  /* Every number column compares vertically, so digits must not jitter. */
+  .tnum {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+@utility card {
+  background-color: var(--bg-raised);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+}
+
+/* Skip link: visible only once focused. */
+.skip-link {
+  position: absolute;
+  left: -9999px;
+  top: 0;
+  z-index: 100;
+}
+.skip-link:focus {
+  left: 0.75rem;
+  top: 0.75rem;
+  padding: 0.5rem 0.875rem;
+  background-color: var(--accent);
+  color: var(--accent-fg);
+  border-radius: 0.5rem;
+}
+
+/* Recharts draws its own ring on mouse focus. Suppress that, but never the
+   keyboard ring — :focus-visible still gets the outline from :focus-visible
+   above. */
+.recharts-wrapper:focus:not(:focus-visible),
+.recharts-surface:focus:not(:focus-visible) {
+  outline: none;
+}
+
+/* Long tables: skip layout and paint for rows outside the viewport. Cheaper
+   than virtualising, and it keeps the rows real for find-in-page. */
+.rows-cv > tr {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 52px;
+}
+
+/* ------------------------------------------------------------------ *
+ * Calendar. react-day-picker owns the grid, keyboard handling and ARIA;
+ * these only map its surfaces onto the app's tokens.
+ * ------------------------------------------------------------------ */
+.rdp-myinsta {
+  --rdp-accent-color: var(--accent);
+  --rdp-accent-background-color: var(--accent-soft);
+  --rdp-day-height: 2.25rem;
+  --rdp-day-width: 2.25rem;
+  --rdp-day_button-height: 2.25rem;
+  --rdp-day_button-width: 2.25rem;
+  --rdp-day_button-border-radius: 0.5rem;
+  --rdp-selected-border: none;
+  font-size: 0.875rem;
+  color: var(--fg);
+}
+
+.rdp-myinsta .rdp-month_caption {
+  font-weight: 600;
+  color: var(--fg);
+}
+
+.rdp-myinsta .rdp-weekday {
+  font-size: 0.6875rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  color: var(--fg-subtle);
+}
+
+.rdp-myinsta .rdp-day_button {
+  color: var(--fg-muted);
+}
+
+.rdp-myinsta .rdp-day_button:hover:not([disabled]) {
+  background-color: var(--bg-sunken);
+  color: var(--fg);
+}
+
+.rdp-myinsta .rdp-selected .rdp-day_button {
+  background-color: var(--accent);
+  color: var(--accent-fg);
+  font-weight: 700;
+}
+
+.rdp-myinsta .rdp-today:not(.rdp-selected) .rdp-day_button {
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.rdp-myinsta .rdp-outside .rdp-day_button {
+  color: var(--fg-subtle);
+  opacity: 0.45;
+}
+
+.rdp-myinsta .rdp-disabled .rdp-day_button {
+  opacity: 0.3;
+  cursor: not-allowed;
+}
+
+.rdp-myinsta .rdp-button_previous,
+.rdp-myinsta .rdp-button_next {
+  color: var(--fg-muted);
+  border-radius: 0.5rem;
+}
+
+.rdp-myinsta .rdp-button_previous:hover,
+.rdp-myinsta .rdp-button_next:hover {
+  background-color: var(--bg-sunken);
+  color: var(--fg);
+}
+

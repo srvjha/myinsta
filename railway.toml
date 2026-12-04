@@ -1,0 +1,20 @@
+# Railway: one always-on container built from the Dockerfile.
+#
+# Why not serverless for this app: the DM webhook must answer within seconds,
+# and a scaled-to-zero function plus a sleeping database add a cold start to
+# the first comment after every quiet spell. A warm container keeps the
+# Postgres pool open, runs the in-app scheduler (publish queue, token refresh,
+# automations safety-net poll, live ingest) without GitHub Actions, and has
+# the ffprobe + local disk that reel publishing needs.
+#
+# Add a volume mounted at /app/.media, and a Postgres service in the same
+# project/region (reference its DATABASE_URL). See docs/SELF_HOSTING.md.
+[build]
+builder = "DOCKERFILE"
+dockerfilePath = "Dockerfile"
+
+[deploy]
+restartPolicyType = "ON_FAILURE"
+restartPolicyMaxRetries = 10
+healthcheckPath = "/api/health"
+healthcheckTimeout = 120

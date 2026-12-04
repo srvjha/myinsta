@@ -1,0 +1,24 @@
+# Local Postgres for development (production: docker-compose.prod.yml).
+# Usage: docker compose up -d   ->   DATABASE_URL=postgres://myinsta:myinsta@localhost:5433/myinsta
+services:
+  db:
+    image: postgres:17-alpine
+    container_name: myinsta-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: myinsta
+      POSTGRES_PASSWORD: myinsta
+      POSTGRES_DB: myinsta
+    ports:
+      # 5433 on the host so it never collides with a locally installed Postgres.
+      - '5433:5432'
+    volumes:
+      - myinsta-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U myinsta -d myinsta']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  myinsta-pgdata:

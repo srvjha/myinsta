@@ -1,0 +1,1 @@
+CREATE INDEX "dm_sends_username_idx" ON "dm_sends" USING btree ("commenter_username");

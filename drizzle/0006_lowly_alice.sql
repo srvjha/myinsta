@@ -1,0 +1,1 @@
+ALTER TABLE "experiment_tags" ADD COLUMN "pillar" text;

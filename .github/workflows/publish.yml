@@ -1,0 +1,46 @@
+name: Publish scheduled posts
+
+# Meta has no scheduling API, so the timer lives here. Five minutes is the
+# resolution of "scheduled for 9pm" — tighter would just burn Actions minutes.
+# The route claims each post before publishing, so an overlapping run (or the
+# in-app scheduler on a self-hosted server) cannot post the same reel twice.
+# A reel still processing at Instagram when the function's 300s run out is
+# re-queued with its container and finished by the next run.
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Fire anything due
+        run: |
+          set -euo pipefail
+          # Not deployed yet (or a fork without secrets): skip, don't fail.
+          if [ -z "${{ secrets.APP_URL }}" ] || [ -z "${{ secrets.CRON_SECRET }}" ]; then
+            echo "::notice::APP_URL / CRON_SECRET secrets are not set; skipping."
+            exit 0
+          fi
+          STATUS=$(curl -sS -o response.json -w '%{http_code}' \
+            -X POST "${{ secrets.APP_URL }}/api/cron/publish" \
+            -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}" \
+            --max-time 310)
+
+          echo "HTTP $STATUS"
+          cat response.json
+          echo
+
+          if [ "$STATUS" != "200" ] && [ "$STATUS" != "207" ]; then
+            echo "::error::Publish run failed with HTTP $STATUS"
+            exit 1
+          fi
+          if [ "$STATUS" = "207" ]; then
+            echo "::warning::Some posts failed to publish — see the response above."
+          fi

@@ -1,0 +1,47 @@
+name: Refresh Instagram token
+
+# Long-lived tokens expire after 60 days. The route only refreshes inside the
+# last 10 days unless forced, so running weekly is cheap and safe — a weekly
+# run always lands inside that window at least once. vercel.json also calls
+# it daily on Vercel, as a second path.
+on:
+  schedule:
+    - cron: '30 2 * * 1' # Mondays, 02:30 UTC
+  workflow_dispatch:
+    inputs:
+      force:
+        description: 'Refresh even if the token is not near expiry'
+        type: boolean
+        default: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Call token refresh route
+        run: |
+          set -euo pipefail
+          # Not deployed yet (or a fork without secrets): skip, don't fail.
+          if [ -z "${{ secrets.APP_URL }}" ] || [ -z "${{ secrets.CRON_SECRET }}" ]; then
+            echo "::notice::APP_URL / CRON_SECRET secrets are not set; skipping."
+            exit 0
+          fi
+          FORCE=""
+          if [ "${{ inputs.force }}" = "true" ]; then FORCE="?force=1"; fi
+
+          STATUS=$(curl -sS -o response.json -w '%{http_code}' \
+            -X POST "${{ secrets.APP_URL }}/api/cron/token-refresh${FORCE}" \
+            -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}" \
+            --max-time 60)
+
+          echo "HTTP $STATUS"
+          cat response.json
+          echo
+
+          # A failure here is the one that silently kills the whole tool, so it
+          # fails loudly. The dashboard also shows a banner.
+          if [ "$STATUS" != "200" ]; then
+            echo "::error::Token refresh failed with HTTP $STATUS — collection will stop when the token lapses."
+            exit 1
+          fi

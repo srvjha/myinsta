@@ -1,0 +1,27 @@
+node_modules
+.next
+out
+build
+# Every env file except the template. .env.production holds real secrets.
+.env
+.env.*
+!.env.example
+*.tsbuildinfo
+next-env.d.ts
+.DS_Store
+.vercel
+/public/generated
+
+# Scratch files. Tokens get pasted into these; never commit them.
+test.txt
+scratch*
+*.local
+
+# Local media scratch: uploads, caption frames and rendered output.
+.media/
+
+# Agent worktrees
+.claude/worktrees/
+.agents/
+.claude/
+skills-lock.json

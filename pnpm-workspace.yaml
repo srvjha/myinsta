@@ -1,0 +1,8 @@
+# Packages allowed to run install scripts. esbuild and unrs-resolver need
+# their native binaries; @google/genai and protobufjs run harmless postinstalls.
+allowBuilds:
+  '@google/genai': true
+  esbuild: true
+  protobufjs: true
+  unrs-resolver: true
+  sharp: true

@@ -1,0 +1,71 @@
+# Production on a VPS that already runs a shared Caddy on the external
+# `caddy-edge` network (it owns ports 80/443 and the certificates). This
+# project publishes no ports: Caddy reaches the app by name, and Postgres
+# sits on a private network only the app can see.
+#
+#   docker compose -f docker-compose.prod.yml --env-file .env.production up -d --build
+#
+# Caddyfile block on the proxy:
+#   insta.example.com {
+#     encode zstd gzip
+#     reverse_proxy myinsta-app:3000
+#   }
+#
+# No Caddy yet? `docker network create caddy-edge` and run a standalone one;
+# docs/SELF_HOSTING.md section 6.1 has a minimal Caddyfile and compose file.
+#
+# .env.production holds the app's variables (see .env.example) plus
+# POSTGRES_PASSWORD. DATABASE_URL is set here, pointing at the db service.
+
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    env_file: .env.production
+    environment:
+      DATABASE_URL: postgres://myinsta:${POSTGRES_PASSWORD}@db:5432/myinsta
+      NODE_ENV: production
+      # Publish queue, token refresh, automations poll and live ingest run
+      # in-process; no GitHub Actions needed.
+      ENABLE_LOCAL_SCHEDULER: 'true'
+    volumes:
+      - media:/app/.media
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      internal: {}
+      caddy-edge:
+        aliases: [myinsta-app]
+    mem_limit: 1536m
+    healthcheck:
+      test: ['CMD', 'node', '-e', "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 90s
+
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: myinsta
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: myinsta
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    networks: [internal]
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U myinsta -d myinsta']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  pgdata:
+  media:
+
+networks:
+  internal: {}
+  caddy-edge:
+    external: true

@@ -1,0 +1,38 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+
+      # Version comes from package.json's packageManager field.
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Typecheck
+        run: pnpm typecheck
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Build
+        # Placeholder values: the build only needs env validation to pass, and
+        # no route is rendered against a live database at build time.
+        env:
+          DATABASE_URL: postgres://ci:ci@localhost:5432/ci
+          APP_SECRET: ci-placeholder-secret-value-0001
+          CRON_SECRET: ci-placeholder-cron-secret-0001
+        run: pnpm build

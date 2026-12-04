@@ -1,0 +1,15 @@
+node_modules
+.next
+.git
+.github
+.claude
+.agents
+.media
+.env
+.env.*
+!.env.example
+*.tsbuildinfo
+test.txt
+scratch*
+docs
+instagram.md
