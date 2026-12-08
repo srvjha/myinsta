@@ -164,7 +164,7 @@ boot and refuses to start with a clear error. A blank value counts as unset.
 | `AI_ROUTE_SCRIPT` | no | Force one caption provider: `openai`, `gemini` or `anthropic`. |
 | `ENABLE_FAL`, `FAL_KEY` | no | Media-hosting fallback for publishing when `APP_URL` isn't public HTTPS. |
 | `ENABLE_LOCAL_SCHEDULER` | no | In-app scheduler. Default on for servers, off on serverless. `false` disables. |
-| `LIVE_INGEST_MINUTES` | no | Live-dashboard Instagram refresh interval (production server only). Default `10`; `0` disables. ~9 Graph calls per run. |
+| `LIVE_INGEST_MINUTES` | no | Live-dashboard Instagram refresh interval (production server only). Default `5`; `0` disables. Each tick reads the media list (one call per 50 posts) and writes only posts whose numbers changed; the account is checked hourly, and once an hour the tick is a full run (reel watch time, demographics). |
 | `DB_POOL_MAX` | no | Postgres connections per process. Default 10 (3 on Vercel). |
 
 Without any AI key, Create still uploads, schedules and publishes; you write

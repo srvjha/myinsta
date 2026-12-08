@@ -308,7 +308,8 @@ export function AutomationBuilder({
         return;
       }
 
-      router.push('/automations');
+      // An edit returns to that rule's report; a new rule to the list.
+      router.push(editing ? `/automations/${automationId}` : '/automations');
       router.refresh();
     } catch {
       setSaveError('Could not reach the server. Check your connection and try again.');
