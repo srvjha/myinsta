@@ -21,6 +21,9 @@ const PUBLIC_PREFIXES = [
   '/privacy',
   '/login',
   '/api/auth/login',
+  // Sign in with Google: the start and the callback both run signed out. The
+  // callback proves itself with the state cookie and Google's answer.
+  '/api/auth/google',
   '/api/cron',
   '/api/webhooks/',
   '/api/health',

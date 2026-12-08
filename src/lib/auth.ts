@@ -21,6 +21,20 @@ export function mintSession(): { value: string; maxAge: number } {
   return { value: `${payload}.${sign(payload)}`, maxAge: SESSION_DAYS * 86_400 };
 }
 
+/**
+ * Cookie attributes for the session, shared by every way of signing in so a
+ * Google sign-in and an APP_SECRET sign-in produce the identical cookie.
+ */
+export function sessionCookieOptions(maxAge: number) {
+  return {
+    httpOnly: true,
+    sameSite: 'lax' as const,
+    secure: process.env.NODE_ENV === 'production',
+    path: '/',
+    maxAge,
+  };
+}
+
 export function verifySession(token: string | undefined): boolean {
   if (!token) return false;
   const [payload, mac] = token.split('.');

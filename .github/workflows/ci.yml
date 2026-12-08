@@ -28,6 +28,9 @@ jobs:
       - name: Lint
         run: pnpm lint
 
+      - name: Test
+        run: pnpm test
+
       - name: Build
         # Placeholder values: the build only needs env validation to pass, and
         # no route is rendered against a live database at build time.

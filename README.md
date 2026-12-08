@@ -53,13 +53,16 @@ pnpm db:migrate           # create the schema; re-run after pulling new migratio
 pnpm dev                  # Next.js on :3000 (also starts the database if it is down)
 ```
 
-Open <http://localhost:3000> and sign in with `APP_SECRET`. Set
+Open <http://localhost:3000> and sign in with `APP_SECRET` (or, optionally,
+with Google: see *Sign in with Google* in the self-hosting guide). Set
 `DISABLE_AUTH=true` locally if you'd rather skip the login screen.
 
 Without Instagram credentials the app runs, but has nothing to show. To
 connect your account (Meta app, permissions, token, webhooks) follow
-**[docs/SELF_HOSTING.md](docs/SELF_HOSTING.md)**. Locally you can store a token
-with `pnpm ig:token <token>` and pull data with the Refresh button. Optional
+**[docs/SELF_HOSTING.md](docs/SELF_HOSTING.md)**: once the Meta app exists,
+**Connect Instagram** on Settings does the token and webhook subscription for
+you. Locally you can also store a token with `pnpm ig:token <token>`, then
+pull data with the Refresh button. Optional
 demo data: `pnpm db:seed`.
 
 Note that webhooks and reel publishing need a public HTTPS URL, so those two

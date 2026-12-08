@@ -20,7 +20,7 @@ export function TokenBanner({
     missing: {
       Icon: KeyRound,
       title: 'Instagram Is Not Connected',
-      body: 'No access token is stored, so nothing is being collected. Exchange a short-lived token with `pnpm ig:token <token>`, then run the capability probe.',
+      body: 'No access token is stored, so nothing is being collected. Use Connect Instagram in Settings (or `pnpm ig:token <token>`), then run the capability probe.',
       tone: 'border-[var(--warn)] bg-[var(--warn-soft)]',
     },
     error: {

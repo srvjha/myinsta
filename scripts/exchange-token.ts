@@ -8,8 +8,12 @@
  *
  *   pnpm ig:token <token> --store
  */
-import { exchangeForLongLived, storeToken } from '../src/lib/ig/token';
-import { getEnv } from '../src/lib/env';
+import { LONG_LIVED_SECONDS, installToken } from '../src/lib/ig/connect';
+import { exchangeForLongLived } from '../src/lib/ig/token';
+
+// The in-app "Connect Instagram" button on Settings does all of this without a
+// token to paste; this script stays for headless setups and for re-installing
+// a token generated in the Meta dashboard.
 
 const args = process.argv.slice(2);
 const token = args.find((a) => !a.startsWith('--'));
@@ -19,8 +23,6 @@ if (!token) {
   console.error('Usage: pnpm ig:token <token> [--store]');
   process.exit(1);
 }
-
-const env = getEnv();
 
 let accessToken = token;
 let expiresIn: number | null = null;
@@ -32,31 +34,19 @@ if (!storeOnly) {
   console.log(`Exchanged for a long-lived token (expires in ${expiresIn ?? '?'}s).`);
 } else {
   // 60 days is the documented lifetime of a dashboard-generated token.
-  expiresIn = 60 * 86_400;
+  expiresIn = LONG_LIVED_SECONDS;
 }
 
-// Resolve the Instagram-scoped user id from the token itself, so IG_USER_ID
-// never has to be looked up by hand.
-const meUrl = new URL(`https://graph.instagram.com/${env.IG_API_VERSION}/me`);
-meUrl.searchParams.set('fields', 'id,username');
-meUrl.searchParams.set('access_token', accessToken);
-
-const res = await fetch(meUrl);
-const body = (await res.json().catch(() => ({}))) as {
-  id?: string;
-  username?: string;
-  error?: { message?: string };
-};
-
-if (!res.ok || !body.id) {
-  console.error(`Could not read the account from this token: ${body.error?.message ?? res.status}`);
+let account: Awaited<ReturnType<typeof installToken>>;
+try {
+  account = await installToken({ accessToken, expiresInSeconds: expiresIn });
+} catch (err) {
+  console.error(err instanceof Error ? err.message : err);
   process.exit(1);
 }
 
-await storeToken({ accessToken, igUserId: body.id, expiresInSeconds: expiresIn ?? undefined });
-
-console.log(`Stored token for @${body.username} (IG_USER_ID=${body.id}).`);
+console.log(`Stored token for @${account.username} (IG_USER_ID=${account.igUserId}).`);
 console.log('Add this to .env so the CLI scripts can reach the account:');
-console.log(`  IG_USER_ID=${body.id}`);
+console.log(`  IG_USER_ID=${account.igUserId}`);
 console.log('Next: pnpm ig:probe');
 process.exit(0);
