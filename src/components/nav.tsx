@@ -15,7 +15,7 @@ import { cn } from '@/lib/utils';
 const LINKS = [
   { href: '/', label: 'Dashboard', Icon: LayoutDashboard },
   { href: '/create', label: 'Create', Icon: PenLine },
-  { href: '/posts', label: 'Post Explorer', Icon: BarChart3 },
+  { href: '/posts', label: 'Posts', Icon: BarChart3 },
   { href: '/automations', label: 'Automations', Icon: MessageSquareReply },
   { href: '/settings', label: 'Settings', Icon: Settings },
 ] as const;
@@ -39,7 +39,7 @@ export function Nav({
       {LINKS.map(({ href, label, Icon }) => {
         const active = href === '/' ? pathname === '/' : pathname.startsWith(href);
         // Untagged posts are excluded from every comparison, so the count
-        // rides on Post Explorer, where they get tagged.
+        // rides on Posts, where they get tagged.
         const showNudge = href === '/posts' && untaggedCount > 0;
         return (
           <Link

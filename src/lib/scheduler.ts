@@ -29,11 +29,18 @@ const TOKEN_CHECK_MS = 6 * 60 * 60_000;
 // production server: a dev server on a laptop polling real comments every
 // few minutes (once per open worktree) is a surprise nobody wants.
 const AUTOMATIONS_MS = 15 * 60_000;
-// Fresh numbers for the live dashboard: the light ingest (media list and
-// account snapshot, about nine Graph calls). Every 10 minutes is ~54 calls an
-// hour, which leaves the rest of the ~200/hour budget for the automations
-// poll and manual refreshes. LIVE_INGEST_MINUTES=0 turns it off.
-const LIVE_INGEST_MS = (Number(process.env.LIVE_INGEST_MINUTES ?? 10) || 0) * 60_000;
+// Fresh numbers for the live dashboard. Each tick is the light ingest: the
+// batched media list (one call per 50 posts), plus the account insights at
+// most hourly. Every 5 minutes is roughly 30-40 calls an hour, well inside the
+// ~200/hour budget, leaving room for the automations poll and manual
+// refreshes. LIVE_INGEST_MINUTES=0 turns it off.
+const LIVE_INGEST_MS = (Number(process.env.LIVE_INGEST_MINUTES ?? 5) || 0) * 60_000;
+// Once an hour the tick is a full run instead: reel watch time and skip rate
+// for the posts the adaptive cadence says are due, durations of new videos,
+// and the daily account snapshot with demographics. Without it a VPS with no
+// external cron only ever got those numbers from a shift-click.
+const FULL_INGEST_MS = 60 * 60_000;
+let lastFullIngest = 0;
 
 function isServerless() {
   return Boolean(
@@ -89,7 +96,12 @@ async function automationsTick() {
 async function ingestTick() {
   try {
     const { runIngest } = await import('@/lib/ig/ingest');
-    await runIngest({ trigger: 'scheduler-live', light: true });
+    if (Date.now() - lastFullIngest >= FULL_INGEST_MS) {
+      lastFullIngest = Date.now();
+      await runIngest({ trigger: 'scheduler' });
+    } else {
+      await runIngest({ trigger: 'scheduler-live', light: true, live: true });
+    }
   } catch (e) {
     console.error('[scheduler] live ingest failed:', e instanceof Error ? e.message : e);
   }

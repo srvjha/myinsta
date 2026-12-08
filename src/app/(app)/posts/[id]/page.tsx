@@ -61,7 +61,7 @@ export default async function PostDetailPage({ params }: { params: Promise<{ id:
           href="/posts"
           className="text-sm font-semibold text-[var(--accent)] underline decoration-[var(--fg-subtle)] underline-offset-4 hover:decoration-[var(--accent)]"
         >
-          ← Post Explorer
+          ← All posts
         </Link>
         <h1 className="text-xl font-bold tracking-tight">{title}</h1>
         <div className="flex flex-wrap items-center gap-2 text-sm text-[var(--fg-muted)]">

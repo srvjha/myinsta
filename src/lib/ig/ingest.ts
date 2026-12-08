@@ -85,6 +85,22 @@ function toDate(value: string | undefined): Date | null {
   return Number.isNaN(d.getTime()) ? null : d;
 }
 
+/** Comparable form of a snapshot's batched counts, for change detection. */
+function countsKey(c: {
+  views: number | null;
+  reach: number | null;
+  likes: number | null;
+  comments: number | null;
+  shares: number | null;
+  saved: number | null;
+  reposts: number | null;
+  totalInteractions: number | null;
+}): string {
+  return [c.views, c.reach, c.likes, c.comments, c.shares, c.saved, c.reposts, c.totalInteractions]
+    .map((v) => v ?? '')
+    .join('|');
+}
+
 /** Reel-only metrics never come back from the batched media list call. */
 const REEL_ONLY = ['reels_skip_rate', 'ig_reels_avg_watch_time', 'ig_reels_video_view_total_time'];
 
@@ -101,6 +117,14 @@ export async function runIngest(
     light?: boolean;
     /** Snapshot anything older than this, instead of the adaptive cadence. */
     minIntervalHours?: number;
+    /**
+     * The scheduled live refresh. Posts still get their adaptive checkpoints,
+     * and in between a post is written only when its numbers moved since its
+     * last row, so a 5-minute tick keeps the dashboard current without
+     * storing 98 identical rows each time. The account is checked at most
+     * hourly and written only when something changed.
+     */
+    live?: boolean;
   } = {},
 ): Promise<IngestResult> {
   const now = opts.now ?? new Date();
@@ -218,6 +242,27 @@ export async function runIngest(
   const lastFullByMedia = new Map(
     lastCaptured.map((r) => [r.mediaId, toDate(r.lastFull ?? undefined)]),
   );
+  // The live tick compares against each post's newest row and writes only
+  // what moved.
+  const latestValues = new Map<string, string>();
+  if (opts.live) {
+    const latest = await db
+      .selectDistinctOn([mediaSnapshots.mediaId], {
+        mediaId: mediaSnapshots.mediaId,
+        views: mediaSnapshots.views,
+        reach: mediaSnapshots.reach,
+        likes: mediaSnapshots.likes,
+        comments: mediaSnapshots.comments,
+        shares: mediaSnapshots.shares,
+        saved: mediaSnapshots.saved,
+        reposts: mediaSnapshots.reposts,
+        totalInteractions: mediaSnapshots.totalInteractions,
+      })
+      .from(mediaSnapshots)
+      .orderBy(mediaSnapshots.mediaId, desc(mediaSnapshots.capturedAt));
+    for (const { mediaId, ...counts } of latest) if (mediaId) latestValues.set(mediaId, countsKey(counts));
+  }
+
   const reelMetrics = (await getSupportedMetrics('media:REELS')) ?? [...REEL_METRICS];
   const reelOnlySupported = reelMetrics.filter((m) => REEL_ONLY.includes(m));
 
@@ -232,9 +277,9 @@ export async function runIngest(
     // falls back to any snapshot so it is not re-requested every run.
     const lastAt =
       (fullReel ? lastFullByMedia.get(node.id) : null) ?? lastByMedia.get(node.id) ?? null;
-    if (!opts.force && !isSnapshotDue(publishedAt, lastAt, now, opts.minIntervalHours)) {
-      continue;
-    }
+    const due = opts.force || isSnapshotDue(publishedAt, lastAt, now, opts.minIntervalHours);
+    // Between checkpoints the live tick still writes a post whose numbers moved.
+    if (!due && !opts.live) continue;
 
     const batch = node.insights?.data;
 
@@ -287,6 +332,8 @@ export async function runIngest(
       ([k, v]) => v === null && !['skipRate', 'avgWatchTimeS', 'totalWatchTimeS'].includes(k),
     ).length;
 
+    if (!due && latestValues.get(node.id) === countsKey(values)) continue;
+
     try {
       // A light run has no reel-only numbers, and writing nulls over a good
       // snapshot would destroy the series it exists to build.
@@ -306,12 +353,13 @@ export async function runIngest(
 
   /* ---------------- 4. Account snapshot, once a day ---------------- */
   const [latestAccount] = await db
-    .select({ capturedAt: accountSnapshots.capturedAt })
+    .select()
     .from(accountSnapshots)
     .orderBy(desc(accountSnapshots.capturedAt))
     .limit(1);
 
-  const accountGapHours = opts.minIntervalHours ?? 23;
+  // Hourly on the live tick: follower count is the number people watch.
+  const accountGapHours = opts.live ? 1 : (opts.minIntervalHours ?? 23);
   const accountDue =
     opts.force ||
     !latestAccount ||
@@ -366,26 +414,40 @@ export async function runIngest(
       }).catch(() => {});
     }
 
-    try {
-      await db
-        .insert(accountSnapshots)
-        .values({
-          capturedAt: now,
-          followerCount: profile.data?.followers_count ?? null,
-          reach: readInsight(entries, 'reach'),
-          views: readInsight(entries, 'views'),
-          accountsEngaged: readInsight(entries, 'accounts_engaged'),
-          totalInteractions: readInsight(entries, 'total_interactions'),
-          profileLinksTaps: readInsight(entries, 'profile_links_taps'),
-        })
-        .onConflictDoNothing();
-      accountSnapshotted = true;
-    } catch (e) {
-      errors.push({ stage: 'account-snapshot', message: e instanceof Error ? e.message : String(e) });
+    const account = {
+      followerCount: profile.data?.followers_count ?? null,
+      reach: readInsight(entries, 'reach'),
+      views: readInsight(entries, 'views'),
+      accountsEngaged: readInsight(entries, 'accounts_engaged'),
+      totalInteractions: readInsight(entries, 'total_interactions'),
+      profileLinksTaps: readInsight(entries, 'profile_links_taps'),
+    };
+    // The live tick keeps the series sparse: an unchanged hour adds no row.
+    const unchanged =
+      opts.live &&
+      latestAccount &&
+      (Object.keys(account) as (keyof typeof account)[]).every(
+        (k) => (latestAccount[k] ?? null) === account[k],
+      );
+
+    if (!unchanged) {
+      try {
+        await db
+          .insert(accountSnapshots)
+          .values({ capturedAt: now, ...account })
+          .onConflictDoNothing();
+        accountSnapshotted = true;
+      } catch (e) {
+        errors.push({
+          stage: 'account-snapshot',
+          message: e instanceof Error ? e.message : String(e),
+        });
+      }
     }
 
     // Demographics need >= 100 followers. Fail soft if the account dips below.
-    for (const dimension of DEMOGRAPHIC_BREAKDOWNS) {
+    // They move slowly, so only the full run reads them.
+    for (const dimension of opts.light ? [] : DEMOGRAPHIC_BREAKDOWNS) {
       const res = await fetchFollowerDemographics(token.igUserId, dimension, token.accessToken);
       if (res.error || !res.data?.data?.length) {
         if (res.error) errors.push({ stage: `demographics:${dimension}`, message: res.error });

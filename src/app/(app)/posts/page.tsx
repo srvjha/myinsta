@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { PageHeader } from '@/components/ui/page-header';
 import { Suspense } from 'react';
 import { PostTable } from '@/components/post-table';
 import { Card, CardBody, CardHeader } from '@/components/ui/card';
@@ -6,7 +7,7 @@ import { getEnv } from '@/lib/env';
 import { getPostRows } from '@/lib/queries';
 import { pluralise } from '@/lib/utils';
 
-export const metadata: Metadata = { title: 'Post Explorer' };
+export const metadata: Metadata = { title: 'Posts' };
 export const dynamic = 'force-dynamic';
 
 export default async function PostsPage() {
@@ -14,14 +15,10 @@ export default async function PostsPage() {
 
   return (
     <div className="flex flex-col gap-5">
-      <header>
-        <h1 className="text-xl font-bold tracking-tight">Post Explorer</h1>
-        <p className="mt-0.5 max-w-prose text-sm text-[var(--fg-muted)]">
-          {pluralise(posts.length, 'post')}, sorted by sends per reach rather than views. Every cell
-          is coloured by its distance from this account&rsquo;s own rolling median — hover a value to
-          see the median and how many comparable posts it came from.
-        </p>
-      </header>
+      <PageHeader
+        title="Posts"
+        description={`${pluralise(posts.length, 'post')}, sorted by sends per reach. Each cell is coloured by how far it sits from your own median; hover a value to see the median.`}
+      />
 
       <Card>
         <CardHeader

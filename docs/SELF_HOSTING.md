@@ -11,8 +11,8 @@ Contents
 1. [Prerequisites](#1-prerequisites)
 2. [Create the Meta app](#2-create-the-meta-app)
 3. [Add the permissions](#3-add-the-permissions-before-generating-a-token)
-4. [Generate and install the token](#4-generate-and-install-the-token)
-5. [Environment variables](#5-environment-variables)
+4. [Connect your Instagram account](#4-connect-your-instagram-account)
+5. [Environment variables](#5-environment-variables) (and [Sign in with Google](#51-optional-sign-in-with-google))
 6. [Deploy](#6-deploy)
 7. [Webhooks](#7-webhooks-instant-automations)
 8. [Going Live](#8-going-live)
@@ -38,8 +38,7 @@ Contents
   Webhooks, the Meta app's privacy-policy URL and reel publishing all need a
   public HTTPS URL.
 
-Keep a text file open as you go: you'll collect an app ID, two secrets and a
-token.
+Keep a text file open as you go: you'll collect an app ID and a few secrets.
 
 ---
 
@@ -73,7 +72,7 @@ setup error.
 
 ---
 
-## 3. Add the permissions (before generating a token)
+## 3. Add the permissions (before connecting)
 
 On the use case page, open **Permissions and features** (or *Customize* →
 *Permissions*). Click **Add** next to each of these five:
@@ -87,8 +86,9 @@ On the use case page, open **Permissions and features** (or *Customize* →
 | `instagram_business_manage_insights` | views, reach, saves, shares, follower data |
 
 > **Important: token scopes are fixed when the token is generated.**
-> Add *all* the permissions first, *then* generate the token. If you add a
-> permission later, generate a new token and install it again. The classic
+> Add *all* the permissions first, *then* connect. If you add a permission
+> later, click **Reconnect** on Settings (or generate a new token and install
+> it again). The classic
 > symptom: automations see no comments at all (the comments list comes back
 > empty) because the token lacks `instagram_business_manage_comments`.
 
@@ -97,19 +97,48 @@ permissions work for accounts that have a role on the app (yours).
 
 ---
 
-## 4. Generate and install the token
+## 4. Connect your Instagram account
 
-1. On **API setup with Instagram login**, step **Generate access tokens** →
-   **Add account**. Log in to your Instagram professional account and approve
-   all the permissions it lists.
-   - If it says the account must be a tester: **App roles → Roles → Add
-     People → Instagram Tester**, enter your username, then accept the invite
-     in Instagram (Settings → Website permissions → Apps and websites →
-     Tester invites) and try again.
-2. Next to your account, click **Generate token**. Copy it.
-3. Install it. The app needs `IG_APP_ID`, `IG_APP_SECRET` and a working
-   `DATABASE_URL` for this, so do it once the app is deployed (section 6), or
-   locally against the same database.
+Do this once the app is deployed (section 6): it needs `IG_APP_ID`,
+`IG_APP_SECRET`, `APP_URL` and a working database.
+
+### 4.1 From the app (recommended)
+
+1. **Register the redirect URI with Meta.** Meta dashboard → your use case →
+   **API setup with Instagram business login** → step *Set up Instagram
+   business login* → **Business login settings** → **OAuth redirect URIs**:
+   add
+
+   ```
+   https://insta.example.com/api/ig/oauth/callback
+   ```
+
+   It must equal `APP_URL` + `/api/ig/oauth/callback` exactly (scheme, host,
+   no trailing slash). Save.
+2. If your Instagram account doesn't have a role on the app yet: **App roles
+   → Roles → Add People → Instagram Tester**, enter your username, then
+   accept the invite in Instagram (Settings → Website permissions → Apps and
+   websites → Tester invites).
+3. Sign in to the dashboard, open **Settings** → *Instagram Connection* →
+   **Connect Instagram**. Log in to Instagram and approve **all** the
+   permissions.
+4. You land back on Settings with "Instagram connected as @you". The app has
+   exchanged the code for a 60-day token, stored it, and subscribed the
+   account to webhooks (`comments`, `messages`, `messaging_postbacks`). If the
+   notice says the webhook subscription failed, finish section 7 and use
+   **Subscribe account** on `/automations`.
+5. Check what your account returns: the **Probe** button on Settings (or
+   `pnpm ig:probe`).
+
+Use **Reconnect** any time: after adding a permission, after a token lapsed,
+or to switch accounts. The token is never shown in the browser or the logs.
+
+### 4.2 From the command line (headless alternative)
+
+1. On **API setup with Instagram business login**, step **Generate access
+   tokens** → **Add account**, log in and approve all the permissions, then
+   click **Generate token** and copy it.
+2. Install it:
 
    ```sh
    # Short-lived token: exchanges it for a 60-day one, then stores it
@@ -124,16 +153,14 @@ permissions work for accounts that have a role on the app (yours).
    ```
 
    If the plain form fails with an exchange error, use `--store`.
+3. The script prints your `IG_USER_ID`. Add it to your env file (optional,
+   used by the CLI scripts). Subscribe webhooks with `pnpm ig:subscribe`
+   (section 7).
 
-4. The script prints your `IG_USER_ID`. Add it to your env file (optional, used
-   by the CLI scripts), and restart if you like.
-5. Check what your account returns: `pnpm ig:probe` (or the *Probe* button on
-   Settings).
-
-The token is saved in the `ig_tokens` table and **refreshes itself** before
-it expires (the in-app scheduler checks every 6 hours; on Vercel, the
-`token-refresh` cron does it). If it ever lapses completely, generate a new
-one and run `pnpm ig:token` again.
+Either way the token is saved in the `ig_tokens` table and **refreshes
+itself** before it expires (the in-app scheduler checks every 6 hours; on
+Vercel, the `token-refresh` cron does it). If it ever lapses completely,
+click **Reconnect** (or run `pnpm ig:token` again).
 
 ---
 
@@ -149,14 +176,16 @@ boot and refuses to start with a clear error. A blank value counts as unset.
 | `APP_SECRET` | **yes** on any deployment | Dashboard login password, ≥ 16 chars. `openssl rand -hex 32`. Falls back to `IG_APP_SECRET` if blank; don't rely on that. |
 | `CRON_SECRET` | **yes** | Bearer token for `/api/cron/*`, ≥ 16 chars, different from `APP_SECRET`. `openssl rand -hex 32`. |
 | `DISABLE_AUTH` | no | `true` skips the login. Localhost only. |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | no | Turn on *Sign in with Google* (section 5.1). Both must be set. |
+| `ALLOWED_EMAILS` | with Google | Comma-separated Google addresses allowed in, case-insensitive. Empty refuses everyone. |
 | `IG_APP_ID` | **yes** | *Instagram* app ID (section 2). |
 | `IG_APP_SECRET` | **yes** | *Instagram* app secret (section 2). |
-| `IG_USER_ID` | no | Printed by `pnpm ig:token`. |
-| `IG_ACCESS_TOKEN` | no | First-run seed token. Prefer `pnpm ig:token`. |
+| `IG_USER_ID` | no | Stored on connect; printed by `pnpm ig:token`. |
+| `IG_ACCESS_TOKEN` | no | First-run seed token. Prefer *Connect Instagram* on Settings. |
 | `IG_API_VERSION` | no | Default `v22.0`. |
 | `IG_WEBHOOK_VERIFY_TOKEN` | for instant automations | Any string ≥ 12 chars, `openssl rand -hex 16`. Must equal the Verify token in Meta's webhook settings. |
 | `META_APP_SECRET` | only if needed | Meta *App secret* (App settings → Basic), if webhook deliveries fail the signature check. |
-| `APP_URL` | **yes** on a deployment | Public origin, no trailing slash: `https://insta.example.com`. Must be public HTTPS for webhooks and for Instagram to fetch reels you publish. |
+| `APP_URL` | **yes** on a deployment | Public origin, no trailing slash: `https://insta.example.com`. Must be public HTTPS for webhooks and for Instagram to fetch reels you publish. The OAuth redirect URIs are built from it. |
 | `TIMEZONE` | no | IANA zone for scheduling and dates, e.g. `Europe/Berlin`. Default `UTC`. |
 | `ENABLE_OPENAI`, `OPENAI_API_KEY`, `OPENAI_MODEL` | for AI captions | OpenAI provider (on by default once the key is set). |
 | `GEMINI_API_KEY`, `GEMINI_MODEL` | no | Gemini provider (on when the key is set). |
@@ -164,11 +193,44 @@ boot and refuses to start with a clear error. A blank value counts as unset.
 | `AI_ROUTE_SCRIPT` | no | Force one caption provider: `openai`, `gemini` or `anthropic`. |
 | `ENABLE_FAL`, `FAL_KEY` | no | Media-hosting fallback for publishing when `APP_URL` isn't public HTTPS. |
 | `ENABLE_LOCAL_SCHEDULER` | no | In-app scheduler. Default on for servers, off on serverless. `false` disables. |
-| `LIVE_INGEST_MINUTES` | no | Live-dashboard Instagram refresh interval (production server only). Default `10`; `0` disables. ~9 Graph calls per run. |
+| `LIVE_INGEST_MINUTES` | no | Live-dashboard Instagram refresh interval (production server only). Default `5`; `0` disables. Each tick reads the media list (one call per 50 posts) and writes only posts whose numbers changed; the account is checked hourly, and once an hour the tick is a full run (reel watch time, demographics). |
 | `DB_POOL_MAX` | no | Postgres connections per process. Default 10 (3 on Vercel). |
 
 Without any AI key, Create still uploads, schedules and publishes; you write
 the caption yourself.
+
+### 5.1 Optional: Sign in with Google
+
+Adds a **Continue with Google** button to the login page. The `APP_SECRET`
+form stays available underneath (*Use app secret instead*), so you can never
+lock yourself out by misconfiguring Google.
+
+1. Open <https://console.cloud.google.com>, create (or pick) a project.
+2. **APIs & Services → OAuth consent screen** (in newer consoles: *Google
+   Auth Platform → Branding / Audience*):
+   - User type **External** (or *Internal* if you're on Google Workspace).
+   - App name, support email, developer contact. Scopes: none extra needed
+     (`openid` and `email` are basic).
+   - While the app is in *Testing*, add your own Google address under **Test
+     users**. Publishing the consent screen is optional for a personal tool.
+3. **APIs & Services → Credentials → Create credentials → OAuth client ID**:
+   - Application type: **Web application**.
+   - **Authorized redirect URIs:** `https://insta.example.com/api/auth/google/callback`
+     (`APP_URL` + `/api/auth/google/callback`; add
+     `http://localhost:3000/api/auth/google/callback` too if you test locally).
+   - Create, then copy the **Client ID** and **Client secret**.
+4. Set the env vars and restart:
+
+   ```sh
+   GOOGLE_CLIENT_ID=1234567890-abc.apps.googleusercontent.com
+   GOOGLE_CLIENT_SECRET=GOCSPX-...
+   ALLOWED_EMAILS=you@example.com
+   ```
+
+Only addresses in `ALLOWED_EMAILS` with a verified email get in; everyone
+else sees "not allowed". If `ALLOWED_EMAILS` is empty, every Google account is
+refused and the login page says so. A Google sign-in mints the same session
+as the secret form (30 days), so existing sessions stay valid.
 
 ---
 
@@ -266,7 +328,7 @@ docker compose -f docker-compose.prod.yml logs -f app
 - `https://insta.example.com/api/health` answers `{ "ok": true }` once the
   app and database are up. It suits an uptime monitor.
 
-**d. Install the token** (section 4):
+**d. Connect Instagram** (section 4): Settings → **Connect Instagram**, or
 
 ```sh
 docker compose -f docker-compose.prod.yml exec app pnpm ig:token <token> --store
@@ -286,7 +348,8 @@ docker compose -f docker-compose.prod.yml exec app pnpm ig:token <token> --store
 5. **Custom domain:** service → Settings → Networking → *Custom domain* →
    `insta.example.com`. Add the `CNAME` Railway shows at your DNS provider
    (DNS only on Cloudflare until the certificate is issued).
-6. Install the token: `railway run pnpm ig:token <token> --store` (runs
+6. Connect Instagram from Settings (section 4), or install a token:
+   `railway run pnpm ig:token <token> --store` (runs
    locally with the service's variables; your machine must reach the
    database, so use Postgres's public URL), or `railway ssh` into the service
    and run it there.
@@ -350,7 +413,8 @@ claim per comment or message, so nobody is messaged twice.
    or the two tokens differ.)
 2. In the field list below, **Subscribe** to `comments`, `messages` and
    `messaging_postbacks`.
-3. **Subscribe your account** so Meta sends its events to this app: open
+3. **Subscribe your account** so Meta sends its events to this app.
+   *Connect Instagram* on Settings already does this; to redo it, open
    `/automations` in the dashboard → *Instant replies* → **Subscribe
    account**. Or from a shell with the production env:
    `pnpm ig:subscribe` (`--check` only reads).
@@ -432,8 +496,8 @@ restart. Both secrets are then accepted.
 ### Comments come back empty / comment automations never fire
 
 The token lacks `instagram_business_manage_comments`. Add the permission
-(section 3), **generate a new token**, and install it again with
-`pnpm ig:token <token> --store`.
+(section 3), then **Reconnect** on Settings (or generate a new token and
+install it with `pnpm ig:token <token> --store`).
 
 ### Webhook events don't arrive
 
@@ -457,6 +521,27 @@ internet, and the `/app/.media` volume must persist between restarts.
 Otherwise configure fal (`ENABLE_FAL=true`, `FAL_KEY`). Also check that the
 token has `instagram_business_content_publish`.
 
+### Connect Instagram fails
+
+- "Invalid redirect URI" on Instagram's page: the URI under *Business login
+  settings → OAuth redirect URIs* must equal
+  `https://insta.example.com/api/ig/oauth/callback` exactly, and `APP_URL`
+  must be that same origin.
+- Back on Settings with "Could not finish connecting": check that `IG_APP_ID`
+  and `IG_APP_SECRET` are the *Instagram* app ID and secret (section 2); the
+  server log line `[ig-connect]` has Meta's message.
+- "expired or did not match": the attempt took over 10 minutes, or was started
+  in another browser. Try again.
+
+### Google sign-in fails
+
+- Google shows `redirect_uri_mismatch`: add
+  `https://insta.example.com/api/auth/google/callback` under the OAuth
+  client's *Authorized redirect URIs*, matching `APP_URL`.
+- "not allowed to sign in here": add the address to `ALLOWED_EMAILS` and
+  restart. Google error 403 `access_denied` while the consent screen is in
+  *Testing*: add yourself as a test user.
+
 ### "Invalid environment configuration" on boot
 
 The log lists each missing or invalid variable. Common ones: `CRON_SECRET`
@@ -465,8 +550,8 @@ shorter than 16 characters, `IG_WEBHOOK_VERIFY_TOKEN` shorter than 12, no
 
 ### Token expired
 
-A token that lapsed can't be refreshed. Generate a new one (section 4) and
-run `pnpm ig:token <token> --store`. The banner in the app disappears once a
+A token that lapsed can't be refreshed. Click **Reconnect** on Settings, or
+generate a new one (section 4.2) and run `pnpm ig:token <token> --store`. The banner in the app disappears once a
 valid token is stored.
 
 ### DMs only reach some people

@@ -40,7 +40,7 @@ export function Toggle({
         'disabled:pointer-events-none disabled:opacity-50',
         small ? 'h-5 w-9' : 'h-6 w-11',
         checked
-          ? 'border-transparent bg-[var(--accent)]'
+          ? 'border-transparent bg-[var(--on)]'
           : 'border-[var(--border-strong)] bg-[var(--bg-sunken)]',
         className,
       )}
@@ -49,7 +49,7 @@ export function Toggle({
         className={cn(
           'absolute top-1/2 block -translate-y-1/2 rounded-full transition-[left] duration-150',
           small ? 'size-3.5' : 'size-4.5',
-          checked ? 'bg-[var(--accent-fg)]' : 'bg-[var(--fg-subtle)]',
+          checked ? 'bg-white' : 'bg-[var(--fg-subtle)]',
         )}
         style={{ left: checked ? (small ? '1.125rem' : '1.5rem') : '0.1875rem' }}
       />
