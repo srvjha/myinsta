@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { PageHeader } from '@/components/ui/page-header';
 import { Ban, CircleSlash, Clock, Users } from 'lucide-react';
 import { Card, CardBody, CardHeader } from '@/components/ui/card';
 
@@ -30,13 +31,10 @@ const LIMITS = [
 export default function LimitationsPage() {
   return (
     <div className="flex flex-col gap-5">
-      <header>
-        <h1 className="text-xl font-bold tracking-tight">What This Tool Will Not Do</h1>
-        <p className="mt-0.5 max-w-prose text-sm leading-relaxed text-[var(--fg-muted)]">
-          Stated here so expectations stay calibrated. Every item is a hard boundary of the data,
-          not a feature waiting to be built.
-        </p>
-      </header>
+      <PageHeader
+        title="What this tool will not do"
+        description="Each item is a limit of the data Instagram gives out, not a missing feature."
+      />
 
       <div className="grid gap-5 lg:grid-cols-2">
         {LIMITS.map(({ Icon, title, body }) => (

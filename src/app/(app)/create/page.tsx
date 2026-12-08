@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { PageHeader } from '@/components/ui/page-header';
 import { desc } from 'drizzle-orm';
 import { ReelComposer } from '@/components/reel-composer';
 import { ScheduledQueue } from '@/components/scheduled-queue';
@@ -26,14 +27,10 @@ export default async function CreatePage() {
 
   return (
     <div className="flex flex-col gap-5">
-      <header>
-        <h1 className="text-xl font-bold tracking-tight">Create</h1>
-        <p className="mt-0.5 max-w-prose text-sm leading-relaxed text-[var(--fg-muted)]">
-          Upload a reel, get captions in English, Hindi or Hinglish, and see them in the frame
-          Instagram will actually show — one line before &ldquo;more&rdquo;, with the action rail
-          eating the right edge.
-        </p>
-      </header>
+      <PageHeader
+        title="Create"
+        description="Upload a reel and a cover, write the caption and hashtags, then publish now or schedule it."
+      />
 
       <ReelComposer aiReady={isAiConfigured()} timeZone={env.TIMEZONE} bestTimes={bestTimes} />
 

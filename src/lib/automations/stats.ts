@@ -155,7 +155,7 @@ export async function loadAutomationReport(id: number, days = 30): Promise<Autom
       select s.media_id, m.caption, m.permalink, m.published_at,
         count(*)::int as matched,
         count(*) filter (where s.status = 'sent')::int as sent,
-        count(s.tapped_at)::int as taps,
+        count(s.tapped_at) filter (where s.status = 'sent')::int as taps,
         count(s.replied_at)::int as replies
       from dm_sends s
       left join media m on m.id = s.media_id

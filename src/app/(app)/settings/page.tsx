@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { PageHeader } from '@/components/ui/page-header';
 import { ProbeButton } from '@/components/probe-button';
 import { VoiceProfileForm } from '@/components/voice-profile-form';
 import { Badge } from '@/components/ui/badge';
@@ -86,19 +87,17 @@ export default async function SettingsPage({
 
   return (
     <div className="flex flex-col gap-5">
-      <header className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-bold tracking-tight">Settings</h1>
-          <p className="mt-0.5 text-sm text-[var(--fg-muted)]">
-            Connection health, metric capabilities and the caption voice profile.
-          </p>
-        </div>
-        <form action="/api/auth/logout" method="post">
-          <Button type="submit" variant="ghost" size="sm">
-            Sign Out
-          </Button>
-        </form>
-      </header>
+      <PageHeader
+        title="Settings"
+        description="Your Instagram connection, what the API can read, and the caption voice."
+        actions={
+          <form action="/api/auth/logout" method="post">
+            <Button type="submit" variant="ghost" size="sm">
+              Sign out
+            </Button>
+          </form>
+        }
+      />
 
       {notice ? (
         <p

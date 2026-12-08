@@ -162,9 +162,9 @@ export default async function AutomationReportPage({ params }: Params) {
                 <thead>
                   <tr className="border-b border-[var(--border)] text-left text-xs text-[var(--fg-muted)]">
                     <th scope="col" className="px-4 py-2 font-medium">Post</th>
-                    <th scope="col" className="px-2 py-2 text-right font-medium">Sent</th>
-                    <th scope="col" className="px-2 py-2 text-right font-medium">Tapped</th>
-                    <th scope="col" className="px-4 py-2 text-right font-medium">Tap rate</th>
+                    <th scope="col" className="w-16 px-2 py-2 text-right font-medium">Sent</th>
+                    <th scope="col" className="w-20 px-2 py-2 text-right font-medium">Tapped</th>
+                    <th scope="col" className="w-24 px-4 py-2 text-right font-medium whitespace-nowrap">Tap rate</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[var(--border)]">

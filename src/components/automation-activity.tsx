@@ -24,11 +24,14 @@ const STAGE: Record<string, string> = {
   'follow-up': 'Follow-up',
 };
 
+const PAGE = 25;
+
 type Filter = 'all' | 'sent' | 'tapped' | 'failed' | 'other';
 
 /** The rule's own send log, newest first, filterable by outcome. */
 export function AutomationActivity({ sends }: { sends: DmSend[] }) {
   const [filter, setFilter] = useState<Filter>('all');
+  const [shown, setShown] = useState(PAGE);
 
   const counts = useMemo(() => {
     const c = { all: sends.length, sent: 0, tapped: 0, failed: 0, other: 0 };
@@ -64,7 +67,10 @@ export function AutomationActivity({ sends }: { sends: DmSend[] }) {
         <Segmented
           label="Filter activity"
           value={filter}
-          onChange={setFilter}
+          onChange={(next) => {
+            setFilter(next);
+            setShown(PAGE);
+          }}
           options={[
             { value: 'all', label: 'All', count: counts.all },
             { value: 'sent', label: 'Sent', count: counts.sent },
@@ -78,7 +84,7 @@ export function AutomationActivity({ sends }: { sends: DmSend[] }) {
         <p className="px-4 py-6 text-sm text-[var(--fg-muted)]">Nothing in this view.</p>
       ) : (
         <ol className="divide-y divide-[var(--border)]">
-          {visible.map((send) => {
+          {visible.slice(0, shown).map((send) => {
             const status = STATUS[send.status] ?? { label: send.status, tone: 'neutral' as const, why: '' };
             const reason = send.status === 'failed' ? send.error : status.why;
             return (
@@ -126,6 +132,17 @@ export function AutomationActivity({ sends }: { sends: DmSend[] }) {
           })}
         </ol>
       )}
+      {visible.length > shown ? (
+        <div className="border-t border-[var(--border)] px-4 py-3">
+          <button
+            type="button"
+            onClick={() => setShown((n) => n + PAGE * 2)}
+            className="text-sm font-medium text-[var(--fg-muted)] underline underline-offset-4 hover:text-[var(--fg)]"
+          >
+            Show more ({visible.length - shown} older)
+          </button>
+        </div>
+      ) : null}
     </div>
   );
 }

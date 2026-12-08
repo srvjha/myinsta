@@ -157,6 +157,7 @@ export function AutomationList({ automations }: { automations: AutomationRow[] }
 
       <div className="flex flex-col gap-3">
         <Segmented
+          className="self-start"
           label="Filter by status"
           value={status}
           onChange={setStatus}
@@ -295,10 +296,13 @@ export function AutomationList({ automations }: { automations: AutomationRow[] }
                       {rule.name}
                     </Link>
                     <span className="flex flex-wrap gap-1">
-                      {keywords.slice(0, 3).map((keyword) => (
+                      {keywords.slice(0, 3).map((keyword, i) => (
                         <span
                           key={keyword}
-                          className="rounded-md bg-[var(--flat-soft)] px-1.5 py-0.5 font-mono text-[11px] text-[var(--fg-muted)]"
+                          className={cn(
+                            'rounded-md bg-[var(--flat-soft)] px-1.5 py-0.5 font-mono text-[11px] text-[var(--fg-muted)]',
+                            i > 0 && 'max-sm:hidden',
+                          )}
                         >
                           {keyword}
                         </span>
@@ -326,7 +330,7 @@ export function AutomationList({ automations }: { automations: AutomationRow[] }
                     <span>{triggerSpec?.short ?? rule.triggerType}</span>
                     <span className="hidden sm:inline">
                       {rule.stats.lastActivity
-                        ? `Last DM ${formatRelative(rule.stats.lastActivity)}`
+                        ? `Last activity ${formatRelative(rule.stats.lastActivity)}`
                         : 'No activity yet'}
                     </span>
                   </p>

@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { PageHeader } from '@/components/ui/page-header';
 import { ChevronDown } from 'lucide-react';
 import { FollowerGrowthChart, type GrowthPoint, type PostMarker } from '@/components/charts/follower-growth';
 import { PostingHeatmap } from '@/components/charts/posting-heatmap';
@@ -88,15 +89,11 @@ export default async function DashboardPage({
 
   return (
     <div className="flex flex-col gap-5">
-      <header className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-bold tracking-tight">Dashboard</h1>
-          <p className="mt-0.5 text-sm text-[var(--fg-muted)]">
-            Is it running, how are you doing, and what is working.
-          </p>
-        </div>
-        <RefreshButton />
-      </header>
+      <PageHeader
+        title="Dashboard"
+        description="How the account is doing and which posts are working. Numbers refresh on their own every few minutes."
+        actions={<RefreshButton />}
+      />
 
       <AccountTotals
         followers={latestAccount?.followerCount ?? null}
