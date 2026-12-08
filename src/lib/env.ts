@@ -30,6 +30,16 @@ const schema = z.object({
    */
   DISABLE_AUTH: bool,
 
+  /**
+   * Optional "Sign in with Google". On only when both the client ID and secret
+   * are set; APP_SECRET keeps working as a fallback either way. Only the
+   * addresses in ALLOWED_EMAILS (comma-separated, case-insensitive) may sign
+   * in, and an empty list refuses every Google account.
+   */
+  GOOGLE_CLIENT_ID: z.string().optional(),
+  GOOGLE_CLIENT_SECRET: z.string().optional(),
+  ALLOWED_EMAILS: z.string().optional(),
+
   IG_APP_ID: z.string().optional(),
   IG_APP_SECRET: z.string().optional(),
   IG_USER_ID: z.string().optional(),
@@ -156,6 +166,30 @@ export function getFeatureFlags() {
     openai: Boolean(env.ENABLE_OPENAI && env.OPENAI_API_KEY),
     fal: Boolean(env.ENABLE_FAL && env.FAL_KEY),
   } as const;
+}
+
+/**
+ * APP_URL's origin, whatever its protocol (localhost included), or null when
+ * unset or malformed. OAuth redirect URIs are built from it so they match
+ * what is registered with Google and Meta exactly.
+ */
+export function getAppOrigin(): string | null {
+  const raw = getEnv().APP_URL?.trim();
+  if (!raw) return null;
+  try {
+    return new URL(raw).origin;
+  } catch {
+    return null;
+  }
+}
+
+/** Google sign-in settings, or null when it is not configured. */
+export function getGoogleAuthConfig() {
+  const env = getEnv();
+  const clientId = env.GOOGLE_CLIENT_ID?.trim();
+  const clientSecret = env.GOOGLE_CLIENT_SECRET?.trim();
+  if (!clientId || !clientSecret) return null;
+  return { clientId, clientSecret, allowedEmailsRaw: env.ALLOWED_EMAILS ?? '' };
 }
 
 /**
